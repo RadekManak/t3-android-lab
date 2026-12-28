@@ -711,6 +711,8 @@ def make_parser():
     sub = parser.add_subparsers(dest='action', required=True, metavar='<command>', title='commands')
     import devices
     devices.parser(sub)
+    import emulator
+    emulator.parser(sub)
     p = command(sub, 'skill-install', 'Install the skill once in a global user skill directory.',
                 't3-android-lab skill-install', 't3-android-lab skill-install --directory ~/.codex/skills')
     p.add_argument('--directory', type=expand, default=Path.home() / '.agents/skills', metavar='<path>', help='User skill directory; default: ~/.agents/skills.')
@@ -802,6 +804,14 @@ def main():
             else:
                 with operation():
                     emit(devices.dispatch(args))
+            return
+        if action == 'emulator':
+            import emulator
+            if args.emulator_action == 'list':
+                emit(emulator.dispatch(args))
+            else:
+                with operation():
+                    emit(emulator.dispatch(args))
             return
         if action in {'configure', 'setup'}:
             with operation():

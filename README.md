@@ -29,6 +29,8 @@ For the optional development sandbox, also install:
 - A standalone Linux Codex binary with authentication for the isolated backend.
 - Java and the Android SDK when building a native client.
 
+For an emulator in place of a phone, see [its requirements](docs/emulator.md#requirements).
+
 Go is needed only for the optional Wake-on-LAN helper that runs on the phone.
 
 ## Get started
@@ -47,6 +49,7 @@ Use `device …` for pairing and debugging access, and `sandbox …` for the opt
 
 - [Device onboarding](docs/onboarding.md): host prerequisites, secure pairing, and optional managed-device recovery.
 - [Unattended device setup](docs/unattended.md): model-specific research, recovery settings, and tests for managed devices left unattended.
+- [Android emulator in Heaven](docs/emulator.md): a cloud emulator for when no phone is free, with its cost, limits, and commands.
 - [Setup and operations guide](docs/guide.md): CLI use, sandbox setup, worktree testing, shutdown, and maintenance.
 - [Agent skill](skills/t3-android-lab/SKILL.md): device selection and the agent's working procedure.
 - [Isolation boundary](docs/isolation.md): what the development sandbox can access.

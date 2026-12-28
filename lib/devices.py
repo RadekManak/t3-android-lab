@@ -77,6 +77,9 @@ def connect(config, name, discover=False, connection_port=None):
     device = get(config, name)
     retry = f't3-android-lab device connect {shlex.quote(name)}'
     adb = lab.adb_executable(config['adb'])
+    if device.get('sandbox'):
+        import emulator
+        return {'device': name, 'connected': emulator.attach(adb, name, device), 'reverse_ports': []}
     saved_port = connection_port or device['port']
     serial = f'{device["host"]}:{saved_port}' if saved_port else None
     if not serial or not lab.adb_ready(adb, serial, attach=True):
@@ -230,6 +233,9 @@ def dispatch(args):
     if action == 'add':
         return add(args.name, args.host, args.mode, args.port, args.adb)
     if action == 'remove':
+        if config['devices'].get(args.name, {}).get('sandbox'):
+            raise lab.LabError(f'{args.name} is a Heaven emulator. Removing only its entry would leave its sandbox behind.',
+                               f't3-android-lab emulator delete {args.name}')
         previous = config['devices'].pop(args.name, None)
         lab.save_json(CONFIG, config)
         return {'removed': args.name, **({'already_removed': True} if previous is None else {})}

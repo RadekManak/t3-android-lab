@@ -5,6 +5,7 @@ Use this guide from a coding agent in T3 Code. Run CLI examples from the reposit
 Choose the task before loading the full procedure:
 
 - For a new host or device, follow [device onboarding](onboarding.md) through pairing and screen verification.
+- For an emulator in place of a phone, follow [Android emulator in Heaven](emulator.md).
 - For a registered device, follow [use a device](#use-a-device).
 - For first-time T3 development setup, follow [set up a machine](#set-up-a-machine).
 - For an existing sandbox, follow [test a worktree](#test-a-worktree).
