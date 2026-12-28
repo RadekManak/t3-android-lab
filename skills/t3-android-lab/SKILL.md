@@ -31,5 +31,7 @@ For ADB pairing, always pass `--code-file` using the secret file from `request_s
 2. Build and install with the app project's own tools, targeted at that serial. `device list --json` names the ADB executable for a plain `adb -s <serial> install -r <apk>`. Emulators run x86_64 and need a build that includes it.
 3. If the app loads code or data from a server on this computer, forward its port with `adb -s <serial> reverse tcp:<port> tcp:<port>`. Connecting sets no forwards, and a reconnect or restart clears them.
 4. Call `device_list`, then `device_open` with the returned host and device IDs. Use its bound AgentDevice command for every launch, deep link, tap, text entry, setting, screenshot, and recording. ADB stays for logs, installs, forwards, and diagnostics the command cannot provide.
+   - If `fill` reports `Android fill verification failed`, take a snapshot before retrying. The text may already be entered.
+   - In PowerShell, escape the inner quotes of a selector value with spaces: `'label=\"Navigate up\"'`.
 5. Check the requested behavior on the screen, and read logs with `adb -s <serial> logcat`.
 6. Close your own AgentDevice session. Remove the forwards you added. Disconnect an on-demand device with `device disconnect <name>` unless the user wants it left connected.
