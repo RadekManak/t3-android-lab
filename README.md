@@ -1,6 +1,6 @@
 # T3 Code Android lab
 
-Give your T3 Code coding agent access to real Android phones, tablets, and cloud emulators, so it can test any app on them. This agent-written lab manages pairing and connections. T3 Code's Device tools provide app interaction and screenshots.
+T3 Code can already test apps on any Android device `adb` can see. This lab keeps remote phones reachable, and gives you a cloud emulator when you have no phone. If your phone is plugged in by USB, you don't need it.
 
 **T3 Code is required for the supported workflow.** It hosts the coding-agent session and exposes the Device tools the agent uses to open and control devices. The lab's installed skill gives the agent its setup and operating instructions.
 

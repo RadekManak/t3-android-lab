@@ -39,3 +39,31 @@ Each run ends by itself after `--hours` (two by default, between a quarter and t
 ## Data
 
 The sandbox's disk holds everything on the emulator, including app logins, until `emulator delete`. The reusable setup snapshot is taken before any app is installed. Remove it with `hvn sandbox snapshots` and `hvn sandbox delete-snapshot <name>` when no longer needed.
+
+## Use another provider
+
+The `emulator` commands work only with Heaven. An emulator hosted elsewhere, such as on [boat](https://docs.boat.dev/machines/virtualization), can still be used as an ordinary device. The provider needs `/dev/kvm` and a way to forward a private port to this computer.
+
+1. Start an Android emulator in the sandbox with the provider's own instructions. Use a `google_apis` x86_64 system image. The first emulator on a machine serves ADB on port 5555 of its loopback address.
+2. Forward that port to a free port on this computer, and keep the command running. Choose a local port outside 5554–5585, which ADB scans for emulators on this computer. With boat:
+
+   ```bash
+   boat forward <sandbox-id> --remote 5555 --local 15555
+   ```
+
+   With any provider that offers SSH:
+
+   ```bash
+   ssh -N -L 127.0.0.1:15555:127.0.0.1:5555 <sandbox-host>
+   ```
+
+3. Register and connect it:
+
+   ```bash
+   bin/t3-android-lab device add cloud --host 127.0.0.1 --port 15555 --json
+   bin/t3-android-lab device connect cloud --no-discover --json
+   ```
+
+Success is a `connected` address of `127.0.0.1:15555`. Pass it to `device_open`. The `ffmpeg` requirement above applies here too.
+
+Keep the forward private: ADB gives full control of the emulator to anyone who can reach its port. Starting, stopping, saving Android, and the provider's charges are yours to manage. The lab does not restart the forward if it drops. When finished, run `device disconnect cloud`, stop the forward, and stop the sandbox with the provider's own command.
