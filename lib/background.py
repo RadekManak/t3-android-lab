@@ -65,8 +65,10 @@ def stop_tunnel(sandbox):
 def install_timer():
     entry = lab.ROOT / 'bin/t3-android-lab'
     if lab.WINDOWS:
-        # conhost --headless keeps a console window from appearing at every run.
-        arguments = f'--headless "{sys.executable}" "{entry}" device keep-alive'
+        # conhost --headless keeps a console window from appearing at every run. It hides failures, so keep a log.
+        lab.STATE.mkdir(parents=True, exist_ok=True)
+        log = lab.STATE / 'reconnect.log'
+        arguments = f'--headless cmd /s /c ""{sys.executable}" "{entry}" device keep-alive > "{log}" 2>&1"'
         powershell(f"$action = New-ScheduledTaskAction -Execute conhost.exe -Argument {powershell_quote(arguments)}; "
                    '$trigger = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 1); '
                    '$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries '

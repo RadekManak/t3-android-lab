@@ -91,8 +91,16 @@ class PlatformTests(unittest.TestCase):
                 self.assertEqual(alive(), '1')
         self.assertIsNone(session.poll())
 
+    @unittest.skipUnless(lab.WINDOWS, 'Windows only')
+    def test_state_made_by_an_administrator_stays_open_to_the_user(self):
+        with patch.object(lab, 'STATE', self.root / 'state'):
+            with lab.operation():
+                pass
+            permissions = subprocess.run(['icacls', str(lab.STATE)], capture_output=True, text=True).stdout
+        self.assertIn('(I)', permissions)
+
     def test_windows_timer_is_hidden_and_runs_the_generic_command(self):
-        with patch.object(lab, 'WINDOWS', True), patch.object(background, 'powershell') as powershell:
+        with patch.object(lab, 'STATE', self.root), patch.object(lab, 'WINDOWS', True), patch.object(background, 'powershell') as powershell:
             background.install_timer()
         script = powershell.call_args.args[0]
         self.assertIn('conhost.exe -Argument', script)

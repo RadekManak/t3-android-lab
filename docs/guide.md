@@ -17,7 +17,7 @@ Use T3 Code's `device_list`, `device_open`, and the returned bound AgentDevice c
 
 Close the AgentDevice session you opened when finished. Use `device disconnect <name>` to end its ADB connection. `device remove <name>` removes local configuration without revoking Android pairing. To revoke access, forget this host on the device's Wireless debugging screen.
 
-The optional `device install` timer reconnects managed entries on saved ports. It is a systemd user timer on Linux and a scheduled task named `t3-android-devices` on Windows, where it runs while you are signed in. `device stop` disables that timer. For unattended managed devices, complete [device-specific recovery setup](unattended.md), including verification of the separate device timer.
+The optional `device install` timer reconnects managed entries on saved ports. It is a systemd user timer on Linux and a scheduled task named `t3-android-devices` on Windows, where it runs while you are signed in and writes its latest result to `.state/reconnect.log`. `device stop` disables that timer. For unattended managed devices, complete [device-specific recovery setup](unattended.md), including verification of the separate device timer.
 
 Device inventory is stored in `devices.local.json`, which is local and ignored by Git. [devices.example.json](../devices.example.json) shows its fields.
 

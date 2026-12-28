@@ -129,7 +129,9 @@ else:
 
 @contextmanager
 def operation():
-    STATE.mkdir(parents=True, exist_ok=True, mode=0o700)
+    # On Windows this mode names only the owner, which is the Administrators group when created elevated.
+    # That locks out the user's own timer. The folder is already private in a user profile.
+    STATE.mkdir(parents=True, exist_ok=True, mode=0o777 if WINDOWS else 0o700)
     with (STATE / 'operation.lock').open('a') as handle:
         try:
             lock(handle)
