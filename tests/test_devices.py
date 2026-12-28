@@ -1,7 +1,5 @@
 import json
-import shutil
 from pathlib import Path
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -10,6 +8,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib'))
 import devices
 import lab
+from cli_fixture import write_tool
 
 
 class DeviceTests(unittest.TestCase):
@@ -33,7 +32,8 @@ class DeviceTests(unittest.TestCase):
             self.assertEqual(devices.keep_alive(devices.load()), {'devices': {}})
             ready.assert_not_called()
             scan.assert_not_called()
-        self.assertEqual(devices.CONFIG.stat().st_mode & 0o777, 0o600)
+        if not lab.WINDOWS:
+            self.assertEqual(devices.CONFIG.stat().st_mode & 0o777, 0o600)
 
     def test_named_connections_work_the_same_for_both_modes(self):
         for mode in ['managed', 'on-demand']:
@@ -101,12 +101,10 @@ class DeviceTests(unittest.TestCase):
         self.assertEqual(devices.load()['devices']['tablet']['port'], 35000)
 
     def test_pairing_code_uses_stdin_and_is_not_saved_or_reported(self):
-        adb = self.root / 'adb'
-        adb.write_text('#!/usr/bin/env python3\nimport sys\n'
-                       'assert sys.argv[1:] == ["pair", "100.64.0.2:38063"]\n'
-                       'assert sys.stdin.read() == "123456\\n"\n'
-                       'print("Successfully paired to device")\n')
-        adb.chmod(0o700)
+        adb = write_tool(self.root / 'adb', 'import sys\n'
+                         'assert sys.argv[1:] == ["pair", "100.64.0.2:38063"]\n'
+                         'assert sys.stdin.read() == "123456\\n"\n'
+                         'print("Successfully paired to device")\n')
         code = self.root / 'code'
         code.write_text('123456')
         devices.add('tablet', '100.64.0.2', 'on-demand', adb=adb)
@@ -118,22 +116,6 @@ class DeviceTests(unittest.TestCase):
             result = devices.pair(devices.load(), 'tablet', 38063, code)
         self.assertEqual(result, {'paired': 'tablet', 'credential_printed': False})
         self.assertNotIn('123456', devices.CONFIG.read_text() + json.dumps(result))
-
-    def test_device_commands_work_without_sandbox_configuration(self):
-        shutil.copytree(lab.ROOT / 'lib', self.root / 'lib', ignore=shutil.ignore_patterns('__pycache__'))
-        (self.root / 'bin').mkdir()
-        shutil.copyfile(lab.ROOT / 'bin/t3-android-lab', self.root / 'bin/t3-android-lab')
-        command = [sys.executable, str(self.root / 'bin/t3-android-lab'), 'device']
-        import socket
-        import os
-        closed_server = socket.socket()
-        self.addCleanup(closed_server.close)
-        closed_server.bind(('127.0.0.1', 0))
-        environment = {**os.environ, 'ADB_SERVER_SOCKET': f'tcp:127.0.0.1:{closed_server.getsockname()[1]}'}
-        subprocess.run([*command, 'add', 'tablet', '--host', '100.64.0.2'], capture_output=True, check=True)
-        result = subprocess.run([*command, 'list'], capture_output=True, text=True, check=True, env=environment)
-        self.assertEqual(json.loads(result.stdout)['devices']['tablet']['mode'], 'on-demand')
-        self.assertFalse((self.root / 'config.local.json').exists())
 
 
 if __name__ == '__main__':

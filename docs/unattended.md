@@ -1,6 +1,6 @@
 # Set up an unattended Android device
 
-Use this procedure for a managed phone or tablet that must remain available without someone nearby, including an unattended T3 sandbox. Complete [pairing and screen verification](onboarding.md#pair-and-connect) first. On-demand devices end setup there and do not need the settings or tests below.
+Use this procedure for a managed phone or tablet that must remain available without someone nearby. Complete [pairing and screen verification](onboarding.md#pair-and-connect) first. On-demand devices end setup there and do not need the settings or tests below.
 
 ## Identify and research the actual device
 
@@ -12,7 +12,7 @@ Investigate each area below. Record the applicable setting, its observed value, 
 
 - Background execution: battery optimization, app sleeping, deep sleeping, background data, power saving, autostart, and manufacturer cleanup tools. Check both Tailscale and the recovery app.
 - Network recovery: always-on VPN, Wi-Fi reconnection after sleep and reboot, trusted-network approvals, and recovery-app network rules.
-- Authorization: ADB authorization expiry, permission removal for unused apps, and Tailscale key expiry on both the Android device and Linux host.
+- Authorization: ADB authorization expiry, permission removal for unused apps, and Tailscale key expiry on both the Android device and the host.
 - Restart behavior: scheduled restarts, automatic optimization, update-triggered restarts, first-unlock requirements, and recovery before the user unlocks the device.
 - Power: a reliable charger, observed charging state, charging protection, heat, and whether a drained device powers on when power returns.
 
@@ -34,7 +34,7 @@ Use the bound AgentDevice command returned by `device_open` for every device set
 5. Check unused-app permission removal, sleeping-app lists, autostart, and background restrictions for both apps. Verify KeepADB's `WRITE_SECURE_SETTINGS` permission with package diagnostics and its foreground service with service diagnostics. Use a finite screen timeout and leave **Stay awake while charging** disabled.
 6. Inspect automatic and scheduled restarts and update behavior. Agree on a maintenance plan that fits the absence and the tested recovery behavior. Preserve the user's screen lock and update policy unless they authorize changes. Record any mandatory first unlock as a manual recovery dependency.
 7. Check Tailscale node-key expiry for both endpoints with `tailscale status --json` and the admin console. If expiry falls within the absence, use the owner's approved expiry policy before handoff. Tailscale's Machines page can disable key expiry per device. Verify the resulting state. Avoid forced reauthentication over the only remote connection.
-8. For continuous host reconnection, run `bin/t3-android-lab device install --json`. Check `t3-android-devices.timer` is enabled and active, then run `t3-android-devices.service` once and inspect its result and the device connection. Check user-service startup after host reboot, including lingering where required. The sandbox's `t3-android-lab-connect.timer` only acts during a reservation and does not provide continuous availability by itself.
+8. For continuous host reconnection, run `bin/t3-android-lab device install --json`. On Linux, check `t3-android-devices.timer` is enabled and active, then run `t3-android-devices.service` once and inspect its result and the device connection. Check user-service startup after host reboot, including lingering where required. On Windows, check `Get-ScheduledTaskInfo t3-android-devices` reports result 0. That task runs only while the user is signed in, so record sign-in after a reboot as a dependency.
 9. Confirm the phone reports external power and that its charge level is sustainable. Leave the display off during unattended operation. Record any power-recovery behavior that still needs a physical test.
 
 The host reconnect timer uses saved ports only. Android can change its wireless ADB port after a reboot or network change, and mDNS does not cross Tailscale. A named `device connect <name> --json` can discover and save a replacement remotely. This is manual host recovery, not proof that the background timer discovered the new port.

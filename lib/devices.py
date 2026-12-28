@@ -11,10 +11,11 @@ import sys
 import warnings
 
 import adb_status
+import background
 import lab
 
 CONFIG = lab.ROOT / 'devices.local.json'
-SERVICE = 't3-android-devices'
+STDIN = Path('-')
 
 
 def port(value):
@@ -25,13 +26,13 @@ def port(value):
 
 
 def code_path(value):
-    return Path('/dev/stdin') if value in {'-', '/dev/stdin'} else lab.expand(value)
+    return STDIN if value in {'-', '/dev/stdin'} else lab.expand(value)
 
 
 def load():
     if not CONFIG.exists():
         return {'adb': None, 'devices': {}}
-    return json.loads(CONFIG.read_text())
+    return json.loads(CONFIG.read_text(encoding='utf-8-sig'))
 
 
 def get(config, name):
@@ -102,7 +103,7 @@ def connect(config, name, discover=False, connection_port=None):
 
 def pairing_code(code_file, prompt='Pairing code (hidden): '):
     if code_file is not None:
-        code = code_file.read_text().strip()
+        code = (sys.stdin.read() if code_file == STDIN else code_file.read_text(encoding='utf-8-sig')).strip()
     else:
         if not (sys.stdin.isatty() and sys.stderr.isatty()):
             raise lab.LabError('Pairing needs a code file when not running in a terminal.',
@@ -150,34 +151,8 @@ def keep_alive(config):
     return {'devices': results}
 
 
-def install():
-    units = Path.home() / '.config/systemd/user'
-    units.mkdir(parents=True, exist_ok=True)
-    (units / f'{SERVICE}.service').write_text(f'''[Unit]
-Description=Reconnect managed Android devices on saved ADB ports
-
-[Service]
-Type=oneshot
-ExecStart={lab.unit_quote(lab.ROOT / 'bin/t3-android-lab')} device keep-alive
-''')
-    (units / f'{SERVICE}.timer').write_text('''[Unit]
-Description=Maintain managed Android device connections
-
-[Timer]
-OnStartupSec=30s
-OnUnitInactiveSec=30s
-AccuracySec=5s
-
-[Install]
-WantedBy=timers.target
-''')
-    lab.systemctl('daemon-reload')
-    lab.systemctl('enable', '--now', f'{SERVICE}.timer')
-    return {'installed': f'{SERVICE}.timer', 'on_demand_excluded': True}
-
-
 def parser(sub):
-    root = lab.command(sub, 'device', 'Register, pair, and connect Android devices without sandbox configuration.',
+    root = lab.command(sub, 'device', 'Register, pair, and connect Android devices.',
                        't3-android-lab device list',
                        't3-android-lab device add lab-phone --host 100.x.x.x --mode managed',
                        't3-android-lab device add tablet --host 100.y.y.y',
@@ -217,7 +192,7 @@ def parser(sub):
             p.add_argument('--pairing-port', type=port, required=True, metavar='<pairing-port>', help='Port in the open pairing-code dialog; different from the connection port.')
             p.add_argument('--code-file', type=code_path, metavar='<path>', help='File containing the six-digit code, or - for stdin. Required without a terminal; otherwise prompts with input hidden.')
     command('keep-alive', 'Reconnect managed devices only; never scan (timer). Always prints JSON.', 'keep-alive')
-    command('install', 'Enable the managed-device reconnect timer; no Podman or T3 checkout required.', 'install')
+    command('install', 'Enable the managed-device reconnect timer.', 'install')
     command('stop', 'Disable and stop the managed-device reconnect timer.', 'stop')
 
 
@@ -253,8 +228,6 @@ def dispatch(args):
     if action == 'install':
         config['adb'] = lab.adb_executable(config['adb'])
         lab.save_json(CONFIG, config)
-        return install()
+        return background.install_timer()
     if action == 'stop':
-        lab.systemctl('disable', '--now', f'{SERVICE}.timer')
-        lab.systemctl('stop', f'{SERVICE}.service')
-        return {'stopped': f'{SERVICE}.timer'}
+        return background.stop_timer()

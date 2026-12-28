@@ -1,6 +1,6 @@
 # Onboard an Android device
 
-Add a phone or tablet for general debugging or T3 development. You can perform host setup in a terminal or ask an agent in T3 Code to do it. First-time device settings and sign-in happen on the device until remote access is available.
+Add a phone or tablet to test and debug apps on. You can perform host setup in a terminal or ask an agent in T3 Code to do it. First-time device settings and sign-in happen on the device until remote access is available.
 
 ## Choose availability
 
@@ -13,27 +13,28 @@ New entries default to on-demand. Both modes use the same pairing and connection
 
 ## Prepare the host and device
 
-Install [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools) on the Linux host. Use your existing Android Studio SDK, your distribution's package, or Google's standalone download. ADB stays outside this repository and is not bundled with the lab. You do not need Android Studio or a full SDK for device-only debugging.
+Install [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools) on the Linux or Windows host. Use your existing Android Studio SDK, your distribution's package, or Google's standalone download. ADB stays outside this repository and is not bundled with the lab. You do not need Android Studio or a full SDK for device-only debugging. T3 Code finds ADB on its own, so put the standalone `platform-tools` folder where both look: `~/Android/Sdk/platform-tools` on Linux or `%LOCALAPPDATA%\Android\Sdk\platform-tools` on Windows.
 
-Put `platform-tools` on `PATH` and check the executable:
+If you use another location, put `platform-tools` on `PATH`. Check the executable:
 
 ```bash
 adb version
 ```
 
-The lab searches `PATH`, `ANDROID_HOME`, `ANDROID_SDK_ROOT`, `~/Android/Sdk`, and `~/android-sdk`. If your installation is elsewhere, save it with `bin/t3-android-lab device adb /path/to/platform-tools/adb`, or pass `--adb <path>` when registering your first device. The saved path is shared by all entries and takes precedence over discovery. A missing saved executable produces an error rather than silently switching ADB versions. Registration and listing still work before ADB is installed.
+The lab searches `PATH`, `ANDROID_HOME`, `ANDROID_SDK_ROOT`, `~/Android/Sdk`, `~/android-sdk`, and `%LOCALAPPDATA%\Android\Sdk`. On Windows, use `bin\t3-android-lab.cmd` in place of `bin/t3-android-lab` in this guide. If your installation is elsewhere, save it with `bin/t3-android-lab device adb /path/to/platform-tools/adb`, or pass `--adb <path>` when registering your first device. The saved path is shared by all entries and takes precedence over discovery. A missing saved executable produces an error rather than silently switching ADB versions. Registration and listing still work before ADB is installed.
 
-1. Install Tailscale on the Linux host and sign in to the intended tailnet. An agent uses T3's `request_secret` for credentials that only you can provide.
-2. Ask the user to connect the Android device to Wi-Fi, install Tailscale, and sign in to the same tailnet. The agent can identify its Tailscale address with `tailscale status`. If several entries could match, ask which device to use.
-3. Identify the device model and Android version, then look up its manufacturer's instructions for enabling Developer options. Ask the user to follow the matching steps and enter any device unlock code locally. After pairing, confirm the model and OS through device diagnostics.
-4. Ask the user to enable **Developer options → Wireless debugging** and allow the current trusted Wi-Fi network. Keep Wi-Fi connected, even though the agent uses the Tailscale address.
-5. Register the device without contacting it:
+1. In T3 Code, turn on the Device hub and Agent device access in **Settings > Integrations > Devices**. The agent gets the Device tools in its next thread.
+2. Install Tailscale on the host and sign in to the intended tailnet. An agent uses T3's `request_secret` for credentials that only you can provide.
+3. Ask the user to connect the Android device to Wi-Fi, install Tailscale, and sign in to the same tailnet. The agent can identify its Tailscale address with `tailscale status`. If several entries could match, ask which device to use.
+4. Identify the device model and Android version, then look up its manufacturer's instructions for enabling Developer options. Ask the user to follow the matching steps and enter any device unlock code locally. After pairing, confirm the model and OS through device diagnostics.
+5. Ask the user to enable **Developer options → Wireless debugging** and allow the current trusted Wi-Fi network. Keep Wi-Fi connected, even though the agent uses the Tailscale address.
+6. Register the device without contacting it:
 
    ```bash
    bin/t3-android-lab device add tablet --host 100.x.x.x
    ```
 
-Use a descriptive local name. To include the device in optional automatic reconnection, substitute `--mode managed`. The inventory uses one host-side ADB executable for all entries. A new inventory does not require sandbox configuration.
+Use a descriptive local name. To include the device in optional automatic reconnection, substitute `--mode managed`. The inventory uses one host-side ADB executable for all entries.
 
 Run `bin/t3-android-lab device list` to review the inventory and ADB connection states without connecting to phones. Terminal output is readable text; pass `--json` when an agent or script parses it. Use `bin/t3-android-lab device <action> --help` for examples and options. Failures exit with code 1 and print an error to stderr. Invalid arguments exit with code 2.
 
@@ -66,13 +67,11 @@ If the saved connection port changes, `device connect <name>` discovers and save
 
 ## Enable recovery on a managed device
 
-For a managed device that must remain available unattended, follow [Set up an unattended Android device](unattended.md). That procedure requires research for the actual manufacturer, model, and OS, followed by checks on the device and a recovery test. Use it for unattended sandbox devices too. Other managed devices can use it when continuous availability is wanted. On-demand devices need only the pairing and screen verification above.
+For a managed device that must remain available unattended, follow [Set up an unattended Android device](unattended.md). That procedure requires research for the actual manufacturer, model, and OS, followed by checks on the device and a recovery test. Other managed devices can use it when continuous availability is wanted. On-demand devices need only the pairing and screen verification above.
 
-## Use a device for T3 development
+## Test your app
 
-Follow [Set up a machine](guide.md#set-up-a-machine) for the isolated backend. General debugging ends after device verification; it does not import a Codex login or start a dev server.
-
-The sandbox selects one registered device by name in `config.local.json`. Run `sandbox setup --device <name>` with the checkout and login options from the guide, then reserve a worktree with `sandbox prepare`. Its ADB address stays in the device inventory. Use the global lab skill for reservation, Metro, installation, synthetic data, and cleanup. Extra devices remain available through the independent inventory.
+Setup is complete. The app you test keeps its own project, build, and development server. The [lab skill](../skills/t3-android-lab/SKILL.md) covers installing it, forwarding its ports, and driving it on the device.
 
 ## Sources
 

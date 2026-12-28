@@ -1,7 +1,6 @@
 import getpass
 import os
 from pathlib import Path
-import pty
 import select
 import subprocess
 import sys
@@ -19,7 +18,7 @@ class OnboardingTests(unittest.TestCase):
     def test_adb_discovery_prefers_path_then_sdk_locations(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            adb = root / 'sdk/platform-tools/adb'
+            adb = root / 'sdk/platform-tools' / ('adb.exe' if lab.WINDOWS else 'adb')
             adb.parent.mkdir(parents=True)
             adb.write_text('')
             adb.chmod(0o700)
@@ -28,8 +27,8 @@ class OnboardingTests(unittest.TestCase):
                 self.assertEqual(lab.default_adb(), str(adb))
                 adb.unlink()
                 self.assertIsNone(lab.default_adb())
-            with patch.object(lab.shutil, 'which', return_value='/fixture/bin/adb'):
-                self.assertEqual(lab.default_adb(), '/fixture/bin/adb')
+            with patch.object(lab.shutil, 'which', return_value=str(adb)):
+                self.assertEqual(lab.default_adb(), str(adb))
 
     def test_missing_adb_explains_installation(self):
         with patch.object(lab.shutil, 'which', return_value=None):
@@ -49,13 +48,16 @@ class OnboardingTests(unittest.TestCase):
             target.write_text('')
             target.chmod(0o700)
             current = root / 'adb'
-            current.symlink_to(target)
+            try:
+                current.symlink_to(target)
+            except OSError:
+                self.skipTest('This Windows account cannot create symlinks')
             self.assertEqual(lab.adb_executable(str(current)), str(current))
 
     def test_install_refuses_missing_adb_before_enabling_timer(self):
         from types import SimpleNamespace
         with patch.object(devices, 'load', return_value={'adb': None, 'devices': {}}), \
-             patch.object(lab, 'default_adb', return_value=None), patch.object(devices, 'install') as install:
+             patch.object(lab, 'default_adb', return_value=None), patch.object(devices.background, 'install_timer') as install:
             with self.assertRaisesRegex(lab.LabError, 'ADB was not found'):
                 devices.dispatch(SimpleNamespace(device_action='install'))
             install.assert_not_called()
@@ -76,7 +78,9 @@ class OnboardingTests(unittest.TestCase):
             with self.assertRaisesRegex(lab.LabError, 'Cannot hide terminal input'):
                 devices.pairing_code(None)
 
+    @unittest.skipIf(lab.WINDOWS, 'needs a pseudo-terminal')
     def test_real_terminal_pairing_input_is_hidden(self):
+        import pty
         reader, writer = pty.openpty()
         script = 'import devices; assert devices.pairing_code(None) == "123456"; print("accepted")'
         environment = {**os.environ, 'PYTHONPATH': str(lab.ROOT / 'lib')}

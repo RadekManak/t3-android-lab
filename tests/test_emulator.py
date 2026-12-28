@@ -49,9 +49,9 @@ class EmulatorTests(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
         for patcher in [patch.object(devices, 'CONFIG', self.root / 'devices.local.json'),
-                        patch.multiple(lab, STATE=self.root / '.state', CONFIG=self.root / 'config.local.json',
+                        patch.multiple(lab, STATE=self.root / '.state',
                                        adb_executable=lambda value: '/sdk/adb', adb_ready=lambda *a, **k: True),
-                        patch.multiple(emulator, open_tunnel=lambda *a: None, close_tunnel=lambda *a: None,
+                        patch.multiple(emulator, open_tunnel=lambda *a: True, close_tunnel=lambda *a: None,
                                        ssh_config=lambda: Path('/ssh'), video_warning=dict),
                         patch.object(emulator.subprocess, 'run')]:
             patcher.start()
@@ -121,8 +121,7 @@ class EmulatorTests(unittest.TestCase):
 
     def test_a_reserved_emulator_can_run_longer_but_not_shorter(self):
         self.register()
-        lab.save_json(lab.CONFIG, {'device': 'cloud'})
-        lab.save_json(lab.STATE / 'session.json', {'owner': 'thread', 'worktree': '/w', 'expires_at': 9e9})
+        lab.save_json(lab.STATE / 'session.json', {'owner': 'thread', 'device': 'cloud', 'expires_at': 9e9})
         heaven = self.heaven(state='running')
         with self.assertRaisesRegex(lab.LabError, 'reserved by thread'):
             emulator.bring_up(devices.load(), 'cloud', 1)
@@ -147,14 +146,29 @@ class EmulatorTests(unittest.TestCase):
         self.assertEqual(heaven.calls, [])
         scan.assert_not_called()
 
+    def test_a_tunnel_that_cannot_open_fails_without_retries(self):
+        self.register()
+        with patch.object(emulator, 'open_tunnel', return_value=False) as opened, patch.object(lab, 'adb_ready') as ready:
+            with self.assertRaisesRegex(lab.LabError, 'may be stopped'):
+                devices.connect(devices.load(), 'cloud')
+        opened.assert_called_once()
+        ready.assert_not_called()
+
     def test_stop_and_delete_refuse_while_a_thread_has_it_reserved(self):
         self.register()
-        lab.save_json(lab.CONFIG, {'device': 'cloud'})
-        lab.save_json(lab.STATE / 'session.json', {'owner': 'thread', 'worktree': '/w', 'expires_at': 9e9})
+        lab.save_json(lab.STATE / 'session.json', {'owner': 'thread', 'device': 'cloud', 'expires_at': 9e9})
         heaven = self.heaven(state='running')
         for action in [emulator.stop, emulator.delete]:
             with self.assertRaisesRegex(lab.LabError, 'reserved by thread'):
                 action(devices.load(), 'cloud')
+        self.assertEqual(heaven.calls, [])
+
+    def test_a_reservation_from_an_earlier_version_protects_every_emulator(self):
+        self.register()
+        lab.save_json(lab.STATE / 'session.json', {'owner': 'thread', 'expires_at': 9e9})
+        heaven = self.heaven(state='running')
+        with self.assertRaisesRegex(lab.LabError, 'reserved by thread'):
+            emulator.delete(devices.load(), 'cloud')
         self.assertEqual(heaven.calls, [])
 
     def test_phones_are_not_emulators_and_emulators_are_not_plain_entries(self):

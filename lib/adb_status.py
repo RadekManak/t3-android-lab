@@ -16,7 +16,7 @@ def server_address():
         host, port = target.rsplit(':', 1) if ':' in target else ('localhost', target)
         host = host.strip('[]')
     else:
-        host = os.environ.get('ANDROID_ADB_SERVER_ADDRESS') or 'localhost'
+        host = os.environ.get('ANDROID_ADB_SERVER_ADDRESS') or '127.0.0.1'
         port = os.environ.get('ANDROID_ADB_SERVER_PORT') or '5037'
     if host != 'localhost' and not ipaddress.ip_address(host).is_loopback:
         raise ValueError('Connection status only queries a local ADB server')
@@ -38,7 +38,7 @@ def receive(connection, size):
 
 def snapshot():
     try:
-        with socket.create_connection(server_address(), timeout=1) as connection:
+        with socket.create_connection(server_address(), timeout=3) as connection:
             connection.sendall(b'000chost:devices')
             if receive(connection, 4) != b'OKAY':
                 raise ValueError('ADB server did not return its device list')

@@ -1,5 +1,4 @@
 """Present CLI results without querying devices or changing their data."""
-import time
 
 
 def fields(value, indent=''):
@@ -17,11 +16,6 @@ def fields(value, indent=''):
                 item = ', '.join(map(str, item)) or 'none'
             lines.append(f'{indent}{label}: {item}')
     return lines
-
-
-def expiry(value):
-    until = time.strftime('%H:%M', time.localtime(value['expires_at']))
-    return f'until {until} ({value["expires_in_minutes"]} min left)'
 
 
 def render(key, value):
@@ -44,19 +38,6 @@ def render(key, value):
         if not value['adb_found']:
             lines.append('Next: install Android SDK Platform-Tools, then run t3-android-lab device adb <path>.')
         return '\n'.join(lines)
-    if key == 'status':
-        session = value['session']
-        reservation = f'{session["owner"]} for {session["worktree"]}, {expiry(session)}' if session else 'none (phone is free)'
-        phone = (f'{value["device"]} at {value["serial"] or "port not saved"} (from devices.local.json; not probed)'
-                 if value.get('device') else f'{value["serial"]} (from config.local.json; not probed)')
-        lines = [f'Reservation: {reservation}',
-                 f'Sandbox phone: {phone}',
-                 f'Ports: Metro {value["metro_port"]}, backend {value["backend_port"]}',
-                 f'Container: {value["container"]}',
-                 'Services: ' + ', '.join(f'{name} {state}' for name, state in value['services'].items())]
-        if not session:
-            lines.append('Next: t3-android-lab sandbox prepare <worktree> --owner <thread-id>')
-        return '\n'.join(lines)
     if key == 'device add':
         return (f'Registered {value["added"]} ({value["mode"]}) at {value["host"]}; not contacted.\n'
                 f'Next: t3-android-lab device pair {value["added"]} --pairing-port <pairing-port>')
@@ -65,14 +46,8 @@ def render(key, value):
     if key == 'device connect':
         return (f'Connected {value["device"]} at {value["connected"]}; saved port updated.\n'
                 'No app port forwards set. Use T3 device_open for UI.')
-    if key == 'connect':
-        return f'Connected sandbox phone at {value["connected"]}.\nReverse ports: ' + ', '.join(map(str, value['reverse_ports']))
     if key == 'device pair':
         return f'Paired {value["paired"]}.\nNext: t3-android-lab device connect {value["paired"]}'
     if key == 'device disconnect':
         return f'Disconnected {value["disconnected"]} from this ADB host.'
-    if key == 'release':
-        return 'Nothing to release.' if value.get('already_released') else f'Released reservation for {value["owner"]}; Metro stopped.'
-    if key == 'extend':
-        return f'Reservation for {value["owner"]}: {expiry(value)}.'
     return '\n'.join(fields(value))

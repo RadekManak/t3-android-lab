@@ -12,6 +12,7 @@ import socket
 import subprocess
 import time
 
+import background
 import devices
 import lab
 
@@ -42,15 +43,11 @@ def get(config, name):
 
 
 def ssh_config():
-    root = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config')
+    root = Path(os.environ['LOCALAPPDATA'] if lab.WINDOWS else os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config')
     path = root / 'heaven/ssh/config'
     if not path.exists():
         raise lab.LabError('Heaven has no SSH key on this computer. Its setup also adds one Include line to ~/.ssh/config.', SETUP_HINT)
     return path
-
-
-def unit(device):
-    return f't3-android-emulator-{device["sandbox"]}.service'
 
 
 def loopback(sandbox):
@@ -68,38 +65,38 @@ def listening(host):
 
 
 def close_tunnel(device):
-    subprocess.run(['systemctl', '--user', 'stop', unit(device)], capture_output=True)
+    background.stop_tunnel(device['sandbox'])
 
 
 def open_tunnel(device):
+    """Whether the tunnel is open. It cannot open to a stopped sandbox."""
     if listening(device['host']):
-        return
+        return True
     close_tunnel(device)
-    # A service outlives the timer or agent command that opened it. The start limit ends retries
-    # against a sandbox that has stopped.
-    lab.run('systemd-run', '--user', '--quiet', '--collect', f'--unit={unit(device)}',
-            '-p', 'Restart=on-failure', '-p', 'RestartSec=3',
-            '-p', 'StartLimitIntervalSec=120', '-p', 'StartLimitBurst=5',
-            lab.executable('ssh'), '-F', ssh_config(), '-S', 'none', '-o', 'ControlMaster=no', '-o', 'BatchMode=yes',
-            '-o', 'ExitOnForwardFailure=yes', '-o', 'ServerAliveInterval=15', '-N',
-            '-L', f'{device["host"]}:{PORT}:127.0.0.1:{PORT}', f'{device["sandbox"]}.hvn', capture=True)
-    for _ in range(40):
+    background.start_tunnel(device['sandbox'], [
+        lab.executable('ssh'), '-F', str(ssh_config()), '-S', 'none', '-o', 'ControlMaster=no', '-o', 'BatchMode=yes',
+        '-o', 'ExitOnForwardFailure=yes', '-o', 'ServerAliveInterval=15', '-N',
+        '-L', f'{device["host"]}:{PORT}:127.0.0.1:{PORT}', f'{device["sandbox"]}.hvn'])
+    # Windows takes a second to report a closed port, so limit the time instead of the attempts.
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
         if listening(device['host']):
-            return
+            return True
         time.sleep(.25)
+    return False
 
 
 def attach(adb, name, device):
     """Connect ADB through the tunnel. Never starts the sandbox, so timers cannot start a charge."""
     serial = f'{device["host"]}:{PORT}'
-    open_tunnel(device)
-    for _ in range(3):
+    for _ in range(4):
+        if not open_tunnel(device):
+            break
         if lab.adb_ready(adb, serial, attach=True):
             return serial
         # After a drop, ADB keeps an offline entry and SSH can keep a dead connection open.
         subprocess.run([adb, 'disconnect', serial], capture_output=True)
         close_tunnel(device)
-        open_tunnel(device)
         time.sleep(1)
     close_tunnel(device)
     raise lab.LabError(f'{name} is not reachable. Its Heaven sandbox may be stopped.',
@@ -199,10 +196,11 @@ def create(config, name, hours):
 
 
 def check_unreserved(name):
-    selected = json.loads(lab.CONFIG.read_text()).get('device') if lab.CONFIG.exists() else None
     session = lab.reservation()
-    if session and selected == name:
-        raise lab.reserved_by_other(session)
+    # A reservation made by an earlier version names no device, so it may hold this one.
+    if session and session.get('device', name) == name:
+        until = time.strftime('%H:%M', time.localtime(session['expires_at']))
+        raise lab.LabError(f'{name} is reserved by {session["owner"]} until {until}. Ask that thread to release it.')
 
 
 def disconnect(config, device):

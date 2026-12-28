@@ -1,9 +1,11 @@
 import json
 from pathlib import Path
 import subprocess
+import sys
 
-
-from lab import ROOT, STATE, CONTAINER, load_config
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lib'))
+from lab import STATE
+from sandbox import CONTAINER, load_config
 config = load_config()
 
 

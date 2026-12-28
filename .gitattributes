@@ -1,0 +1,3 @@
+# The emulator setup script runs on Linux, and its hash names the reusable snapshot.
+* text=auto eol=lf
+*.cmd text eol=crlf
