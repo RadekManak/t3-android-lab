@@ -29,7 +29,7 @@ The first command installs the general device skill, and the second adds the `t3
 
 ## Update from an earlier version
 
-The sandbox files moved into this directory. Commands, settings, the container, and its data are unchanged. The reconnect timer points the installed bridge service at its new path within a minute, without restarting it. Run `bin/t3-android-lab sandbox skill-install` once to add the sandbox skill.
+The sandbox files moved into this directory. Commands, settings, the container, and its data are unchanged. The reconnect timer points the installed bridge service at its new path within a minute, without restarting it. Run `bin/t3-android-lab sandbox install` once while no reservation is active to restart the bridge with the updated code, and `bin/t3-android-lab sandbox skill-install` once to add the sandbox skill.
 
 ## Use the sandbox commands
 

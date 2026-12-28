@@ -159,8 +159,21 @@ class BoundedThreads:
             self.slots.release()
 
 
+def label_new_sockets(context):
+    Path('/proc/thread-self/attr/sockcreate').write_text(context)
+
+
 class UnixServer(BoundedThreads, socketserver.ThreadingUnixStreamServer):
-    pass
+    def __init__(self, *args):
+        # SELinux stops containers from connecting to this user's sockets. Label only this one as a container's.
+        labelled = Path('/sys/fs/selinux/enforce').exists()
+        if labelled:
+            label_new_sockets('system_u:system_r:container_t:s0')
+        try:
+            super().__init__(*args)
+        finally:
+            if labelled:
+                label_new_sockets('')
 
 
 class TcpServer(BoundedThreads, socketserver.ThreadingTCPServer):
