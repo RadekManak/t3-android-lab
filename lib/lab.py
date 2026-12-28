@@ -36,7 +36,7 @@ def run(*args, cwd=None, capture=False, input=None, env=None, stdout=None):
 
 # Kotlin daemons and ninja's nproc+2 clang jobs can exhaust small hosts during native builds.
 # A capped scope is killed instead of freezing the host, and two cores keep ninja at three jobs.
-NATIVE_BUILD_LIMITS = ('systemd-run', '--user', '--scope', '--quiet', '-p', 'MemoryMax=5G', '-p', 'MemorySwapMax=1G',
+NATIVE_BUILD_LIMITS = ('systemd-run', '--user', '--scope', '--quiet', '-p', 'MemoryMax=10G', '-p', 'MemorySwapMax=1G',
                        'taskset', '-c', '0-1')
 
 
@@ -419,12 +419,13 @@ def build(worktree, config, owner=None):
     config_file = STATE / 'build.mjs'
     vite = (worktree / 'node_modules/vite-plus/dist/index.js').as_uri()
     pack_api = (worktree / 'node_modules/vite-plus/dist/pack.js').as_uri()
+    # Relay, sign-in and telemetry values stay out of the sandbox. The kept ones hold channel names and T3's own source files.
     config_file.write_text('import {loadConfigFromFile} from ' + json.dumps(vite) + ';\n'
         + 'import {build} from ' + json.dumps(pack_api) + ';\n'
         + 'const loaded = await loadConfigFromFile({command:"build",mode:"production"}, '
         + json.dumps(str(worktree / 'apps/server/vite.config.ts')) + ');\n'
         + 'const pack=loaded.config.pack;\nawait build({...pack,config:false,outDir:'
-        + json.dumps(str(context / 'dist')) + ',sourcemap:false,define:Object.fromEntries(Object.entries(pack.define).map(([key,value])=>[key,key.includes("CHANNEL")?value:JSON.stringify("")]))});\n')
+        + json.dumps(str(context / 'dist')) + ',sourcemap:false,define:Object.fromEntries(Object.entries(pack.define).map(([key,value])=>[key,/CHANNEL|SERVER_ASSETS|MCP_EXTENSION/.test(key)?value:JSON.stringify("")]))});\n')
     log = STATE / 'logs/build.log'
     log.parent.mkdir(parents=True, exist_ok=True)
     with log.open('w') as handle:
@@ -532,12 +533,14 @@ def stop(owner=None):
 
 def register_demo_project():
     # The T3 CLI refuses to write state while a server owns it, so register in a one-off container.
+    # On a new volume the folder does not exist until the backend first starts.
     demo = subprocess.run(['podman','run','--rm','--network=none','--userns=keep-id:uid=1000,gid=1000','--user=1000:1000',
                            '--cap-drop=all','--security-opt=no-new-privileges','-v',f'{VOLUME}:/home/node:U',IMAGE,
-                           'node','/opt/t3/dist/bin.mjs','project','add','--base-dir','/home/node/t3-state','--title','Sandbox Demo','/home/node/projects/demo'],
+                           'sh','-c','mkdir -p "$1" && exec node /opt/t3/dist/bin.mjs project add --base-dir /home/node/t3-state --title "Sandbox Demo" "$1"',
+                           'sh','/home/node/projects/demo'],
                           capture_output=True,text=True)
     message = demo.stdout + demo.stderr
-    if demo.returncode and 'ProjectAlreadyExistsError:' not in message:
+    if demo.returncode and not re.search('ProjectAlreadyExistsError:|active project already exists', message):
         raise RuntimeError('Could not register the synthetic demo project: ' + message.strip())
 
 

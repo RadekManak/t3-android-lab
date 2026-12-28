@@ -41,7 +41,7 @@ Reservations last two hours by default, at most twelve. Only the owner can exten
 
 An existing reservation blocks switching. Read the owning thread with `t3_thread_read` and ask it with `t3_thread_send` to release the phone if it looks finished. Keep the reservation until its owner releases it or it expires. A one-shot watch can wait for `<lab-command> sandbox free`, which prints only when unreserved.
 
-`prepare` builds the isolated backend from the worktree, switches Metro, installs the matching cached native client, and restores ADB forwards. It starts no real agent turns. Native builds use two cores and a 5 GB memory cap. T3 Code's native installer checks the fingerprint and installed client automatically, reusing a compatible installation or cached build before building.
+`prepare` builds the isolated backend from the worktree, switches Metro, installs the matching cached native client, and restores ADB forwards. It starts no real agent turns. Native builds use two cores and a 10 GB memory cap. T3 Code's native installer checks the fingerprint and installed client automatically, reusing a compatible installation or cached build before building.
 
 Wait for running dependency setup. Otherwise install missing dependencies with `vp i --frozen-lockfile` before preparation. Worktree validation still restricts sandbox builds to the configured T3 checkout; the skill itself is available globally.
 

@@ -1,4 +1,5 @@
 import json
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -65,6 +66,32 @@ class WorktreeTests(unittest.TestCase):
         for owner, worktree in [(None,self.repo),('thread-b',self.repo),('thread-a',self.root / 'other')]:
             with self.assertRaisesRegex(RuntimeError,'reserved'):
                 lab.build(worktree,self.config,owner)
+
+
+    def test_backend_build_keeps_t3_source_files_and_clears_service_settings(self):
+        failed = type('Result', (), {'returncode': 1})()
+        with patch.object(lab, 'validate_build', return_value=(Path('/codex'), '1.2.3')), \
+             patch.object(lab, 'executable', side_effect=str), patch.object(lab.subprocess, 'run', return_value=failed):
+            with self.assertRaisesRegex(RuntimeError, 'bundle failed'):
+                lab.build(self.repo, self.config)
+        kept = re.search(r'/([^/]+)/\.test\(key\)', (self.state / 'build.mjs').read_text()).group(1)
+        for key, keep in [('__T3CODE_SERVER_ASSETS__', True), ('__T3CODE_PI_MCP_EXTENSION__', True),
+                          ('__T3CODE_BUILD_CHANNEL__', True), ('__T3CODE_BUILD_RELAY_URL__', False),
+                          ('__T3CODE_BUILD_CLERK_PUBLISHABLE_KEY__', False),
+                          ('__T3CODE_BUILD_RELAY_CLIENT_OTLP_TRACES_TOKEN__', False)]:
+            self.assertEqual(bool(re.search(kept, key)), keep, key)
+
+    def test_demo_project_is_created_on_a_new_volume_and_accepted_when_it_exists(self):
+        def result(code, message=''):
+            return type('Result', (), {'returncode': code, 'stdout': '', 'stderr': message})()
+        existing = ['ProjectAlreadyExistsError: demo', "ERROR\n  An active project already exists for '/home/node/projects/demo'."]
+        for outcome in [result(0), *(result(1, message) for message in existing)]:
+            with patch.object(lab.subprocess, 'run', return_value=outcome) as ran:
+                lab.register_demo_project()
+            self.assertIn('mkdir -p "$1" && exec node', ' '.join(ran.call_args.args[0]))
+        with patch.object(lab.subprocess, 'run', return_value=result(1, 'Workspace root does not exist')):
+            with self.assertRaisesRegex(RuntimeError, 'does not exist'):
+                lab.register_demo_project()
 
 
 
