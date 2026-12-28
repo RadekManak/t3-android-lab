@@ -92,12 +92,16 @@ class PlatformTests(unittest.TestCase):
         self.assertIsNone(session.poll())
 
     @unittest.skipUnless(lab.WINDOWS, 'Windows only')
-    def test_state_made_by_an_administrator_stays_open_to_the_user(self):
+    def test_state_folder_has_the_permissions_of_an_ordinary_folder(self):
+        def permissions(folder):
+            listing = subprocess.run(['icacls', str(folder)], capture_output=True, text=True, check=True).stdout
+            return listing.replace(str(folder), '').split()
+        ordinary = self.root / 'ordinary'
+        ordinary.mkdir()
         with patch.object(lab, 'STATE', self.root / 'state'):
             with lab.operation():
                 pass
-            permissions = subprocess.run(['icacls', str(lab.STATE)], capture_output=True, text=True).stdout
-        self.assertIn('(I)', permissions)
+            self.assertEqual(permissions(lab.STATE), permissions(ordinary))
 
     def test_windows_timer_is_hidden_and_runs_the_generic_command(self):
         with patch.object(lab, 'STATE', self.root), patch.object(lab, 'WINDOWS', True), patch.object(background, 'powershell') as powershell:
